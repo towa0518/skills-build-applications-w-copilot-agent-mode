@@ -47,3 +47,39 @@ Record the commands you run and what each failure means.
 - Frontend command: `npm test --prefix octofit-tracker/frontend`
 - Backend build command: `npm run build --prefix octofit-tracker/backend`
 - Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+
+## Tier boundaries
+
+- **Presentation:** React 19/Vite routes and components under `frontend/src/`. Browser requests use relative `/api` URLs; `client.ts` constructs and executes them. Vite runs on port `5173`.
+- **Logic:** Express/TypeScript routes and services under `backend/src/`. `/api/*` behavior runs on port `8000`; invalid requests should return deliberate `4xx` responses.
+- **Data:** Mongoose schemas and seed logic under `backend/src/models/` and `seed.ts`. MongoDB runs on port `27017`.
+
+The tiers remain separated: presentation owns loading/error/empty UI, logic owns validation and calculations, and data owns persistence/constraints. Authentication is intentionally excluded.
+
+## Current failing tests
+
+- **Data contract:** 4/5 failing. `data.contract.test.ts` reports missing required validation for:
+  - User name, email, and fitness goal
+  - Team name and mascot
+  - Activity type, user, team, minutes, points, and date
+  - Workout focus, minutes, and difficulty
+- **API contract:** 4/4 failing in `api.contract.test.ts`:
+  - Activity and team creation return `501`
+  - Leaderboard returns no entries
+  - Workout suggestions omit personalization reasons
+- **Frontend contract:** 15/15 failing in `app.contract.test.tsx`. All four pages remain at `CapabilityCard.tsx`’s “Implementation pending” state, so loading, success, empty, and error states are absent.
+- **Exercise validation:** currently red across exercise metadata/workflows, chiefly missing `.github/steps/2-step.md`, README badge configuration, workflow pins/gates, and protected-contract declarations.
+- **Backend build:** passes.
+- **Frontend build:** passes.
+
+## Smallest safe implementation order
+
+1. Add Mongoose required/default constraints in the four model files, then rerun `test:data`.
+2. Verify and retain the existing idempotent seed behavior.
+3. Implement team and activity service validation first, including valid ObjectIds and existing user/team references.
+4. Implement leaderboard aggregation.
+5. Implement personalized workout selection and deliberate `404` handling.
+6. Implement frontend loading, success, empty, and error states using `client.ts`.
+7. Run API tests, frontend tests, then both build commands.
+
+This follows the dependency chain from `architecture.md`: data → logic/API → presentation.
